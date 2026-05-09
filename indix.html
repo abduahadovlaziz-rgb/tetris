@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tetris Mobil</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            /* Bosganda ko'k rang chiqmasligi uchun */
+            user-select: none;
+            /* Matnlar tasodifan tanlanmasligi uchun */
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #111;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            height: 100dvh;
+            /* Mobil brauzerlarda manzil rabarini hisobga oladi */
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        /* Yuqori panel: Ball va Daraja */
+        .top-panel {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 320px;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        .game-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4ECDC4;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+        }
+
+        .stat-item {
+            text-align: right;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #FFA07A;
+        }
+
+        /* O'yin maydoni */
+        canvas#gameCanvas {
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 5px;
+            box-shadow: 0 0 20px rgba(78, 205, 196, 0.2);
+            display: block;
+        }
+
+        /* O'YIN TUGMALARI (Pastgi qism) */
+        .controls-container {
+            width: 100%;
+            max-width: 320px;
+            margin-top: auto;
+            /* Tugmalarni doimo pastga bosib turadi */
+            padding-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* O'yin boshqaruv tugmalari (Pauza, Qayta) */
+        .menu-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .menu-btn {
+            background: #333;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            flex: 1;
+            cursor: pointer;
+        }
+
+        .menu-btn:active {
+            background: #555;
+        }
+
+        .menu-btn.primary {
+            background: #4ECDC4;
+            color: #000;
+        }
+
+        .menu-btn.primary:active {
+            background: #45B7D1;
+        }
+
+        /* Harakat tugmalari qatori */
+        .game-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Tugmalarning umumiy uslubi */
+        .ctrl-btn {
+            width: 75px;
+            height: 75px;
+            background: #2c3e50;
+            border: 2px solid #4a6fa5;
+            border-radius: 15px;
+            color: white;
+            font-size: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #1a252f;
+            /* 3D effekt */
+            transition: all 0.05s;
+        }
+
+        .ctrl-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #1a252f;
+            background: #1a252f;
+        }
+
+        /* O'rtadagi aylantirish tugmasi alohida */
+        .btn-rotate {
+            width: 85px;
+            height: 85px;
+            background: #8e44ad;
+            border-color: #9b59b6;
+            box-shadow: 0 5px 0 #6c3483;
+            font-size: 16px;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .btn-rotate:active {
+            background: #6c3483;
+            box-shadow: 0 0 0 #6c3483;
+        }
+
+        /* O'yin holati (Tugadi, Pauza) matni */
+        #statusOverlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .game-wrapper {
+            position: relative;
+        }
+
+        /* Juda kichik ekranlar uchun (masalan iPhone SE) */
+        @media (max-height: 600px) {
+            .ctrl-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 26px;
+            }
+
+            .btn-rotate {
+                width: 70px;
+                height: 70px;
+                font-size: 14px;
+            }
+
+            canvas#gameCanvas {
+                border-width: 1px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-panel">
+        <div class="game-title">TETRIS</div>
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">Xol</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Daraja</div>
+                <div class="stat-value" id="level">1</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-wrapper">
+        <canvas id="gameCanvas"></canvas>
+        <div id="statusOverlay"></div>
+    </div>
+
+    <div class="controls-container">
+        <!-- Harakat tugmalari: Chap, Aylantirish, O'ng -->
+        <div class="game-controls">
+            <div class="ctrl-btn" ontouchstart="handleTouch('left')" onclick="handleTouch('left')">◀</div>
+            <div class="ctrl-btn btn-rotate" ontouchstart="handleTouch('rotate')" onclick="handleTouch('rotate')">
+                AYLANTIR</div>
+            <div class="ctrl-btn" ontouchstart="handleTouch('right')" onclick="handleTouch('right')">▶</div>
+        </div>
+
+        <!-- Pastga tushirish tugmasi (Keng va past) -->
+        <div class="game-controls" style="justify-content: center;">
+            <div class="ctrl-btn" style="width: 200px; height: 60px; font-size: 24px; border-radius: 30px;"
+                ontouchstart="handleTouch('drop')" onclick="handleTouch('drop')">▼ PASTGA</div>
+        </div>
+
+        <!-- Menyu tugmalari -->
+        <div class="menu-row">
+            <button class="menu-btn primary" id="startBtn" onclick="startGame()">▶ BOSHLASH</button>
+            <button class="menu-btn" id="resetBtn" onclick="resetGame()">🔄 QAYTA</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Telefonda moslashuvchan o'lcham
+        const COLS = 10;
+        const ROWS = 20;
+        let BLOCK_SIZE = Math.floor((window.innerHeight - 250) / ROWS); // Ekran balandligiga qarab blok o'lchami
+        BLOCK_SIZE = Math.max(BLOCK_SIZE, 20); // Juda kichik bo'lib ketmasligi uchun
+        BLOCK_SIZE = Math.min(BLOCK_SIZE, 35); // Juda katta bo'lib ketmasligi uchun
+
+        canvas.width = COLS * BLOCK_SIZE;
+        canvas.height = ROWS * BLOCK_SIZE;
+
+        const COLORS = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE'];
+
+        let board = Array(ROWS).fill(null).map(() => Array(COLS).fill(0));
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let gameRunning = false;
+        let gamePaused = false;
+        let gameOver = false;
+        let dropSpeed = 800;
+        let lastDropTime = 0;
+
+        const tetrominos = [
+            [[1, 1, 1, 1]],
+            [[1, 1], [1, 1]],
+            [[1, 1, 0], [0, 1, 1]],
+            [[0, 1, 1], [1, 1, 0]],
+            [[1, 1, 1], [1, 0, 0]],
+            [[1, 1, 1], [0, 0, 1]],
+            [[1, 1, 1], [0, 1, 0]]
+        ];
+
+        let currentPiece = null;
+        let currentX = 0;
+        let currentY = 0;
+        let currentColor = 0;
+
+        function getNewPiece() {
+            const index = Math.floor(Math.random() * tetrominos.length);
+            return { shape: tetrominos[index], colorIndex: index };
+        }
+
+        function drawBlock(x, y, color) {
+            ctx.fillStyle = color === 0 ? '#1a1a1a' : COLORS[color - 1];
+            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
+            // Yorug'lik effekti
+            if (color !== 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE - 1, 4);
+            }
+        }
+
+        function drawBoard() {
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    if (board[y][x]) drawBlock(x, y, board[y][x]);
+                }
+            }
+        }
+
+        function drawPiece() {
+            if (!currentPiece) return;
+            const shape = currentPiece.shape;
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x]) drawBlock(currentX + x, currentY + y, currentColor + 1);
+                }
+            }
+        }
+
+        function canMove(piece, x, y) {
+            for (let py = 0; py < piece.shape.length; py++) {
+                for (let px = 0; px < piece.shape[py].length; px++) {
+                    if (piece.shape[py][px]) {
+                        const nx = x + px;
+                        const ny = y + py;
+                        if (nx < 0 || nx >= COLS || ny >= ROWS || (ny >= 0 && board[ny][nx])) return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function placePiece() {
+            const shape = currentPiece.shape;
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x]) {
+                        const row = currentY + y;
+                        const col = currentX + x;
+                        if (row >= 0) board[row][col] = currentColor + 1;
+                    }
+                }
+            }
+            clearLines();
+            spawnPiece();
+        }
+
+        function spawnPiece() {
+            currentPiece = getNewPiece();
+            currentColor = currentPiece.colorIndex;
+            currentX = Math.floor((COLS - currentPiece.shape[0].length) / 2);
+            currentY = 0;
+
+            if (!canMove(currentPiece, currentX, currentY)) {
+                endGame();
+            }
+        }
+
+        function clearLines() {
+            let cleared = 0;
+            for (let y = ROWS - 1; y >= 0; y--) {
+                if (board[y].every(block => block !== 0)) {
+                    board.splice(y, 1);
+                    board.unshift(Array(COLS).fill(0));
+                    cleared++;
+                    y++;
+                }
+            }
+            if (cleared > 0) {
+                lines += cleared;
+                score += cleared * 100 * level;
+                level = Math.floor(lines / 10) + 1;
+                dropSpeed = Math.max(150, 800 - (level - 1) * 60);
+                updateUI();
+            }
+        }
+
+        function rotatePiece() {
+            if (!currentPiece) return;
+            const newShape = currentPiece.shape[0].map((_, i) =>
+                currentPiece.shape.map(row => row[i]).reverse()
+            );
+            const oldShape = currentPiece.shape;
+            currentPiece.shape = newShape;
+            if (!canMove(currentPiece, currentX, currentY)) {
+                currentPiece.shape = oldShape;
+            }
+        }
+
+        function hardDrop() {
+            if (!currentPiece) return;
+            while (canMove(currentPiece, currentX, currentY + 1)) {
+                currentY++;
+                score += 2;
+            }
+            placePiece();
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+        }
+
+        function showOverlay(text) {
+            const el = document.getElementById('statusOverlay');
+            el.textContent = text;
+            el.style.display = 'block';
+        }
+
+        function hideOverlay() {
+            document.getElementById('statusOverlay').style.display = 'none';
+        }
+
+        function update(currentTime) {
+            if (gameRunning && !gamePaused) {
+                if (currentTime - lastDropTime > dropSpeed) {
+                    if (canMove(currentPiece, currentX, currentY + 1)) {
+                        currentY++;
+                    } else {
+                        placePiece();
+                    }
+                    lastDropTime = currentTime;
+                }
+            }
+        }
+
+        function draw() {
+            drawBoard();
+            drawPiece();
+        }
+
+        function gameLoop(currentTime) {
+            update(currentTime);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- BOSHQARUV FUNKSIYALARI ---
+
+        function handleTouch(action) {
+            if (!gameRunning || gamePaused || !currentPiece) return;
+
+            switch (action) {
+                case 'left':
+                    if (canMove(currentPiece, currentX - 1, currentY)) currentX--;
+                    break;
+                case 'right':
+                    if (canMove(currentPiece, currentX + 1, currentY)) currentX++;
+                    break;
+                case 'rotate':
+                    rotatePiece();
+                    break;
+                case 'drop':
+                    hardDrop();
+                    break;
+            }
+        }
+
+        // Kompyuter klaviaturasi (Agar komyuterda ochsa)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+                if (!gameRunning) startGame();
+                e.preventDefault();
+                return;
+            }
+            handleTouch(e.key.replace('Arrow', '').toLowerCase());
+            if (e.key === 'w') handleTouch('rotate');
+            e.preventDefault();
+        });
+
+        function startGame() {
+            if (gameRunning && !gameOver) return;
+            if (gameOver) resetGame();
+
+            gameRunning = true;
+            gamePaused = false;
+            lastDropTime = performance.now();
+            if (!currentPiece) spawnPiece();
+
+            document.getElementById('startBtn').textContent = '▶ DAVOM';
+            hideOverlay();
+            updateUI();
+        }
+
+        function endGame() {
+            gameOver = true;
+            gameRunning = false;
+            showOverlay('❌ O\'YIN TUGADI!');
+            document.getElementById('startBtn').textContent = '▶ QAYTA BOSHLA';
+        }
+
+        function resetGame() {
+            board = Array(ROWS).fill(null).map(() => Array(COLS).fill(0));
+            score = 0; lines = 0; level = 1;
+            gameRunning = false; gamePaused = false; gameOver = false;
+            currentPiece = null; dropSpeed = 800;
+            document.getElementById('startBtn').textContent = '▶ BOSHLASH';
+            hideOverlay();
+            updateUI();
+            draw();
+        }
+
+        // Ekrani siljitishni oldini olish
+        document.body.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+        // Ishga tushirish
+        resetGame();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+
+</html>
